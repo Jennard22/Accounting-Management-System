@@ -3,20 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Accounting Management System</title>
+  <title>LedgerLeafage — Accounting System</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <!-- ============ SIDEBAR ============ -->
   <aside class="sidebar">
-    <h1 class="brand">Accounting<br>Management System</h1>
+    <div class="brand">
+      <span class="brand-mark">L</span>
+      <div>
+        <h1 class="brand-name">LedgerLeafage</h1>
+        <p class="brand-sub">Accounting System</p>
+      </div>
+    </div>
     <nav class="nav" id="nav">
       <button class="nav-item active" data-page="home">Home</button>
       <button class="nav-item" data-page="accounts">Chart of Accounts</button>
       <button class="nav-item" data-page="transactions">Business Transactions</button>
       <button class="nav-item" data-page="trial-balance">Trial Balance</button>
-      <button class="nav-item" data-page="adjustments">Adjustments</button>
+      <button class="nav-item" data-page="adjustments">Adjusting Entries</button>
       <button class="nav-item" data-page="adjusted-trial-balance">Adjusted Trial Balance</button>
       <button class="nav-item" data-page="income-statement">Income Statement</button>
       <button class="nav-item" data-page="owners-equity">Owner's Equity</button>
@@ -52,10 +58,10 @@
         <label class="c2">Account Code
           <input type="text" name="code" required>
         </label>
-        <label class="c4">Account Name
+        <label class="c3">Account Name
           <input type="text" name="account_name" required>
         </label>
-        <label class="c4">Account Type
+        <label class="c2">Account Type
           <select name="type" required>
             <option value="" disabled selected>Select type</option>
             <option value="Asset">Asset</option>
@@ -65,7 +71,19 @@
             <option value="Expense">Expense</option>
           </select>
         </label>
-        <button class="btn c2" type="submit">Add Account</button>
+        <label class="c2">Cash Flow
+          <select name="cash_flow">
+            <option value="">Auto</option>
+            <option value="Cash">Cash</option>
+            <option value="Operating">Operating</option>
+            <option value="Investing">Investing</option>
+            <option value="Financing">Financing</option>
+          </select>
+        </label>
+        <div class="c3 acc-actions">
+          <button class="btn" type="submit" data-acc-save>Add Account</button>
+          <button class="btn ghost hidden" type="button" data-acc-cancel>Cancel</button>
+        </div>
       </form>
 
       <div class="card table-wrap">
@@ -80,7 +98,7 @@
       </div>
     </section>
 
-        <!-- Business Transactions -->
+    <!-- Business Transactions -->
     <section class="page" id="page-transactions">
       <header class="page-head">
         <h2>Business Transactions</h2>
@@ -112,7 +130,8 @@
         </div>
         <div class="form-actions">
           <button type="button" class="btn ghost" data-add-line>Add line</button>
-          <button type="submit" class="btn">Save entry</button>
+          <button type="submit" class="btn" data-save>Save entry</button>
+          <button type="button" class="btn ghost hidden" data-cancel-edit>Cancel edit</button>
           <span class="balance-hint" role="status"></span>
         </div>
       </form>
@@ -139,10 +158,10 @@
       <div class="card table-wrap" id="trial-balance-out"></div>
     </section>
 
-        <!-- Adjustments -->
+    <!-- Adjusting Entries -->
     <section class="page" id="page-adjustments">
       <header class="page-head">
-        <h2>Adjustments</h2>
+        <h2>Adjusting Entries</h2>
       </header>
 
       <form class="card entry-form" data-kind="adjustment" autocomplete="off">
@@ -171,13 +190,14 @@
         </div>
         <div class="form-actions">
           <button type="button" class="btn ghost" data-add-line>Add line</button>
-          <button type="submit" class="btn">Save entry</button>
+          <button type="submit" class="btn" data-save>Save entry</button>
+          <button type="button" class="btn ghost hidden" data-cancel-edit>Cancel edit</button>
           <span class="balance-hint" role="status"></span>
         </div>
       </form>
 
       <div class="card">
-        <h3 class="card-title" data-entries-title="adjustment">Adjusting Entries (0)</h3>
+        <h3 class="card-title" data-entries-title="adjustment">Adjusting Journal (0)</h3>
         <div class="scroll">
           <table class="journal">
             <thead>
