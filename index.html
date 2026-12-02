@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LedgerLeafage — Accounting System</title>
+  <!-- Tab icon: green paw print -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' fill='%235f8f43' viewBox='0 0 64 64'><ellipse cx='14' cy='26' rx='6.5' ry='8.5' transform='rotate(-20 14 26)'/><ellipse cx='25.5' cy='14' rx='7' ry='9'/><ellipse cx='38.5' cy='14' rx='7' ry='9'/><ellipse cx='50' cy='26' rx='6.5' ry='8.5' transform='rotate(20 50 26)'/><path d='M32 30c-9 0-17 9-17 17 0 6 4.5 9 9.5 9 3.5 0 5.5-1.6 7.5-1.6s4 1.6 7.5 1.6c5 0 9.5-3 9.5-9 0-8-8-17-17-17z'/></svg>">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,7 +13,7 @@
   <!-- ============ SIDEBAR ============ -->
   <aside class="sidebar">
     <div class="brand">
-      <span class="brand-mark">L</span>
+      <span class="brand-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="14" cy="26" rx="6.5" ry="8.5" transform="rotate(-20 14 26)"/><ellipse cx="25.5" cy="14" rx="7" ry="9"/><ellipse cx="38.5" cy="14" rx="7" ry="9"/><ellipse cx="50" cy="26" rx="6.5" ry="8.5" transform="rotate(20 50 26)"/><path d="M32 30c-9 0-17 9-17 17 0 6 4.5 9 9.5 9 3.5 0 5.5-1.6 7.5-1.6s4 1.6 7.5 1.6c5 0 9.5-3 9.5-9 0-8-8-17-17-17z"/></svg></span>
       <div>
         <h1 class="brand-name">LedgerLeafage</h1>
         <p class="brand-sub">Accounting System</p>
@@ -34,10 +36,12 @@
   <!-- ============ MAIN CONTENT ============ -->
   <main class="content">
 
+    <!-- Warning shown until the Supabase details are set in script.js -->
     <div id="setup-banner" class="banner hidden">
       <strong>Database not connected.</strong>
       Open <code>script.js</code> and paste your Supabase URL and anon key at the top of the file.
     </div>
+    <!-- Short success / error messages -->
     <div id="status" class="status hidden" role="status"></div>
 
     <!-- Home (dashboard) -->
@@ -256,6 +260,7 @@
 
   </main>
 
+  <!-- Supabase library, then the system's own script -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="script.js"></script>
 </body>
