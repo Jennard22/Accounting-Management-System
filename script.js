@@ -1,25 +1,15 @@
 'use strict';
 
-/* =====================================================
-   Accounting Management System
-   Data is stored in Supabase (tables: accounts, journal_entries, journal_lines).
-
-   1. Settings            6. Journal entries
-   2. State and helpers   7. Report calculations
-   3. Data                8. Report pages
-   4. Navigation          9. Home dashboard
-   5. Chart of Accounts   10. Render and start
-   ===================================================== */
 
 /* =====================================================
-   1. SETTINGS  -  paste your Supabase details here
+   1. SETTINGS  -  Supabase connection and display options
    ===================================================== */
-const SUPABASE_URL = 'https://nzlwvesdrwtwunxtplko.supabase.co';   // Project URL
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im56bHd2ZXNkcnd0d3VueHRwbGtvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzNDg4NDgsImV4cCI6MjEwOTkyNDg0OH0.H-0703bfrbEQAVJ0u85BI_LAiuvZHtwly9LUHBrOK6s'; // publishable key
-const CURRENCY = '₱'; 
+const SUPABASE_URL = 'https://nzlwvesdrwtwunxtplko.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im56bHd2ZXNkcnd0d3VueHRwbGtvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzNDg4NDgsImV4cCI6MjEwOTkyNDg0OH0.H-0703bfrbEQAVJ0u85BI_LAiuvZHtwly9LUHBrOK6s';
+const CURRENCY = '₱';
 const COMPANY_NAME = 'AAA Company'; // shown at the top of the Statement of Cash Flow
 
-
+// The system only connects once real details replace the YOUR_ placeholders
 const isConfigured =
   !SUPABASE_URL.startsWith('YOUR_') && !SUPABASE_ANON_KEY.startsWith('YOUR_');
 const db = isConfigured
@@ -38,7 +28,8 @@ const NORMAL_BALANCE = {
 };
 
 // Everything loaded from the database, plus the page being shown
-const state = { accounts: [], entries: [], page: 'home' };
+// editing / editingAccount = id of the entry or account being edited
+const state = { accounts: [], entries: [], page: 'home', editing: null, editingAccount: null };
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -147,6 +138,8 @@ async function refresh() {
 // Switches to a page and highlights its tab
 function showPage(page) {
   if (!$(`#page-${page}`)) page = 'home';
+  if (state.editing) $$('.entry-form.editing').forEach(stopEdit); // leaving the page cancels an edit
+  if (state.editingAccount) stopAccountEdit();
   state.page = page;
   $$('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${page}`));
   $$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.page === page));
@@ -180,7 +173,7 @@ function renderAccounts() {
     return;
   }
   body.innerHTML = state.accounts.map((a) => `
-    <tr>
+    <tr class="${state.editingAccount === a.id ? 'is-editing' : ''}">
       <td>${esc(a.code)}</td>
       <td>${esc(a.name)}</td>
       <td>${esc(a.type)}</td>
@@ -191,26 +184,75 @@ function renderAccounts() {
           ${CASH_FLOW_OPTIONS.map((o) => `<option value="${o}" ${a.cash_flow === o ? 'selected' : ''}>${o}</option>`).join('')}
         </select>
       </td>
-      <td class="act"><button class="btn-del" data-del-account="${a.id}">Delete</button></td>
+      <td class="act">
+        <div class="row-actions">
+          <button class="btn-edit" data-edit-account="${a.id}">Edit</button>
+          <button class="btn-del" data-del-account="${a.id}">Delete</button>
+        </div>
+      </td>
     </tr>`).join('');
 }
 
-// Adds a new account
+// Switches the account form between "add" and "edit"
+function setAccountEditMode(on) {
+  const form = $('#account-form');
+  form.classList.toggle('editing', on);
+  $('[data-acc-save]', form).textContent = on ? 'Update' : 'Add Account';
+  $('[data-acc-cancel]', form).classList.toggle('hidden', !on);
+}
+
+// Loads an account into the form so any of its details can be changed
+function startAccountEdit(id) {
+  const a = state.accounts.find((x) => x.id === id);
+  if (!a) return;
+  const form = $('#account-form');
+  state.editingAccount = id;
+  form.elements.code.value = a.code;
+  form.elements.account_name.value = a.name;
+  form.elements.type.value = a.type;
+  form.elements.cash_flow.value = a.cash_flow || '';
+  setAccountEditMode(true);
+  renderAccounts();
+  form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  form.elements.account_name.focus();
+}
+
+// Leaves edit mode and clears the account form
+function stopAccountEdit() {
+  state.editingAccount = null;
+  $('#account-form').reset();
+  setAccountEditMode(false);
+  renderAccounts();
+}
+
+// Edit and Cancel buttons for accounts
+document.addEventListener('click', (e) => {
+  const edit = e.target.closest('[data-edit-account]');
+  if (edit) startAccountEdit(edit.dataset.editAccount);
+  else if (e.target.closest('[data-acc-cancel]')) stopAccountEdit();
+});
+
+// Adds a new account, or saves the changes to the account being edited
 $('#account-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!requireDb()) return;
   const data = new FormData(e.target);
-  const { error } = await db.from('accounts').insert({
+  const fields = {
     code: data.get('code').trim(),
     name: data.get('account_name').trim(),
     type: data.get('type'),
-  });
+    cash_flow: data.get('cash_flow') || null,
+  };
+  const editing = state.editingAccount;
+  const { error } = editing
+    ? await db.from('accounts').update(fields).eq('id', editing)
+    : await db.from('accounts').insert(fields);
   if (error) {
     notify(error.code === '23505' ? 'That account code already exists.' : error.message, 'error');
     return;
   }
-  e.target.reset();
-  notify('Account added.');
+  if (editing) stopAccountEdit(); else e.target.reset();
+  notify(editing ? 'Account updated.' : 'Account added.');
   refresh();
 });
 
@@ -228,7 +270,7 @@ document.addEventListener('change', async (e) => {
 });
 
 /* =====================================================
-   6. JOURNAL ENTRIES (Business Transactions and Adjustments)
+   6. JOURNAL ENTRIES (Business Transactions and Adjusting Entries)
    Both pages use the same form: one entry with two or more lines.
    ===================================================== */
 const MIN_LINES = 2;
@@ -319,7 +361,8 @@ function entryRowsHtml(entry) {
 
   const rows = ordered.map((l, i) => {
     const credit = Number(l.credit);
-    const classes = ['je', i === 0 ? 'je-first' : '', i === ordered.length - 1 && !note ? 'je-end' : '']
+    const editing = state.editing === entry.id ? 'is-editing' : '';
+    const classes = ['je', editing, i === 0 ? 'je-first' : '', i === ordered.length - 1 && !note ? 'je-end' : '']
       .filter(Boolean).join(' ');
     return `
       <tr class="${classes}">
@@ -327,12 +370,16 @@ function entryRowsHtml(entry) {
         <td class="${credit > 0 ? 'credit-name' : ''}">${esc(accountLabel(l.account_id))}</td>
         <td class="num">${cell(Number(l.debit))}</td>
         <td class="num">${cell(credit)}</td>
-        <td class="act">${i === 0 ? `<button class="btn-del" data-del-entry="${entry.id}">Delete</button>` : ''}</td>
+        <td class="act">${i === 0 ? `
+          <div class="row-actions">
+            <button class="btn-edit" data-edit-entry="${entry.id}">Edit</button>
+            <button class="btn-del" data-del-entry="${entry.id}">Delete</button>
+          </div>` : ''}</td>
       </tr>`;
   }).join('');
 
   const noteRow = note
-    ? `<tr class="je je-end"><td></td><td class="desc" colspan="4">${esc(note)}</td></tr>`
+    ? `<tr class="je je-end ${state.editing === entry.id ? 'is-editing' : ''}"><td></td><td class="desc" colspan="4">${esc(note)}</td></tr>`
     : '';
   return rows + noteRow;
 }
@@ -341,7 +388,7 @@ function entryRowsHtml(entry) {
 function renderEntries() {
   [
     ['transaction', 'Journal', 'transactions'],
-    ['adjustment', 'Adjusting Entries', 'adjustments'],
+    ['adjustment', 'Adjusting Journal', 'adjusting entries'],
   ].forEach(([kind, title, label]) => {
     const list = state.entries.filter((e) => e.kind === kind);
     const body = $(`[data-entries="${kind}"]`);
@@ -396,6 +443,63 @@ document.addEventListener('input', (e) => {
   updateTotals(form);
 });
 
+// Loads a saved entry into its page's form so it can be changed
+function startEdit(id) {
+  const entry = state.entries.find((x) => x.id === id);
+  if (!entry) return;
+  const form = $(`.entry-form[data-kind="${entry.kind}"]`);
+  state.editing = id;
+
+  form.elements.entry_date.value = entry.entry_date;
+  form.elements.reference.value = entry.reference || '';
+  form.elements.description.value = entry.description || '';
+
+  const lines = [...(entry.journal_lines || [])].sort((a, b) => a.line_no - b.line_no);
+  $('.lines-body', form).innerHTML = '';
+  lines.forEach((l) => {
+    addLine(form);
+    const row = $$('.line-row', form).pop();
+    $('[name=account]', row).value = l.account_id;
+    if (Number(l.debit) > 0) $('[name=debit]', row).value = Number(l.debit);
+    if (Number(l.credit) > 0) $('[name=credit]', row).value = Number(l.credit);
+  });
+  while ($$('.line-row', form).length < MIN_LINES) addLine(form);
+  updateTotals(form);
+
+  setEditMode(form, true);
+  renderEntries();
+  form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Switches a form between "new entry" and "edit entry"
+function setEditMode(form, on) {
+  form.classList.toggle('editing', on);
+  $('.card-title', form).textContent = on ? 'Edit journal entry' : 'New journal entry';
+  $('[data-save]', form).textContent = on ? 'Update entry' : 'Save entry';
+  $('[data-cancel-edit]', form).classList.toggle('hidden', !on);
+}
+
+// Leaves edit mode and clears the form
+function stopEdit(form) {
+  const date = form.elements.entry_date.value;
+  state.editing = null;
+  form.reset();
+  form.elements.entry_date.value = date || today();
+  resetLines(form);
+  setEditMode(form, false);
+  renderEntries();
+}
+
+// Edit and Cancel edit buttons
+document.addEventListener('click', (e) => {
+  const edit = e.target.closest('[data-edit-entry]');
+  if (edit) {
+    startEdit(edit.dataset.editEntry);
+    return;
+  }
+  if (e.target.closest('[data-cancel-edit]')) stopEdit(e.target.closest('.entry-form'));
+});
+
 // Returns a message if the lines cannot be saved, otherwise an empty string
 function validateLines(lines) {
   if (lines.length < 2) return 'Add at least two lines.';
@@ -410,7 +514,32 @@ function validateLines(lines) {
   return '';
 }
 
-// Saves a new entry and its lines
+// Lines as database rows for one entry
+const lineRows = (entryId, lines) => lines.map((l, i) => ({
+  entry_id: entryId,
+  line_no: i,
+  account_id: l.account_id,
+  debit: l.debit / 100,
+  credit: l.credit / 100,
+}));
+
+// Changes a saved entry: new lines are added first, then the old ones removed,
+// so nothing is lost if a step fails
+async function updateEntry(id, header, lines) {
+  const oldIds = (state.entries.find((x) => x.id === id)?.journal_lines || []).map((l) => l.id);
+
+  const { error: lineError } = await db.from('journal_lines').insert(lineRows(id, lines));
+  if (lineError) return lineError;
+
+  if (oldIds.length) {
+    const { error } = await db.from('journal_lines').delete().in('id', oldIds);
+    if (error) return error;
+  }
+  const { error } = await db.from('journal_entries').update(header).eq('id', id);
+  return error;
+}
+
+// Saves a new entry, or the changes to the entry being edited
 $$('.entry-form').forEach((form) => {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -421,27 +550,29 @@ $$('.entry-form').forEach((form) => {
     if (problem) return notify(problem, 'error');
 
     const date = form.elements.entry_date.value;
+    const header = {
+      entry_date: date,
+      reference: form.elements.reference.value.trim() || null,
+      description: form.elements.description.value.trim() || null,
+    };
+
+    if (state.editing) {
+      const error = await updateEntry(state.editing, header, lines);
+      if (error) return notify(error.message, 'error');
+      stopEdit(form);
+      notify('Entry updated.');
+      refresh();
+      return;
+    }
+
     const { data: entry, error } = await db
       .from('journal_entries')
-      .insert({
-        entry_date: date,
-        reference: form.elements.reference.value.trim() || null,
-        description: form.elements.description.value.trim() || null,
-        kind: form.dataset.kind,
-      })
+      .insert({ ...header, kind: form.dataset.kind })
       .select()
       .single();
     if (error) return notify(error.message, 'error');
 
-    const { error: lineError } = await db.from('journal_lines').insert(
-      lines.map((l, i) => ({
-        entry_id: entry.id,
-        line_no: i,
-        account_id: l.account_id,
-        debit: l.debit / 100,
-        credit: l.credit / 100,
-      })),
-    );
+    const { error: lineError } = await db.from('journal_lines').insert(lineRows(entry.id, lines));
     if (lineError) {
       await db.from('journal_entries').delete().eq('id', entry.id); // remove the empty entry
       return notify(lineError.message, 'error');
@@ -471,11 +602,16 @@ document.addEventListener('click', async (e) => {
         : error.message, 'error');
       return;
     }
+    if (state.editingAccount === accBtn.dataset.delAccount) stopAccountEdit();
     notify('Account deleted.');
   } else {
     if (!confirm('Delete this entry?')) return;
-    const { error } = await db.from('journal_entries').delete().eq('id', entBtn.dataset.delEntry);
+    const id = entBtn.dataset.delEntry;
+    const { error } = await db.from('journal_entries').delete().eq('id', id);
     if (error) return notify(error.message, 'error');
+    if (state.editing === id) {
+      stopEdit($(`.entry-form[data-kind="${state.entries.find((x) => x.id === id).kind}"]`));
+    }
     notify('Entry deleted.');
   }
   refresh();
@@ -853,7 +989,7 @@ function dashCard(page, title, stats) {
     </section>`;
 }
 
-// Draws the summary cards and charts for every tab
+// Draws the dashboard: figure cards, donut chart and a summary card for every tab
 function renderHome() {
   const out = $('#home-out');
   const s = statements();
@@ -931,7 +1067,7 @@ function renderHome() {
       ${dashCard('trial-balance', 'Trial Balance', [
         ['Debits', money(tb.debit)], ['Credits', money(tb.credit)], status(tbBalanced),
       ])}
-      ${dashCard('adjustments', 'Adjustments', [
+      ${dashCard('adjustments', 'Adjusting Entries', [
         ['Entries', String(adjustments.length)], ['Total amount', money(entryTotal(adjustments))],
       ])}
       ${dashCard('adjusted-trial-balance', 'Adjusted Trial Balance', [
