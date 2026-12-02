@@ -1,15 +1,16 @@
 'use strict';
 
 
+
 /* =====================================================
    1. SETTINGS  -  Supabase connection and display options
    ===================================================== */
 const SUPABASE_URL = 'https://nzlwvesdrwtwunxtplko.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im56bHd2ZXNkcnd0d3VueHRwbGtvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzNDg4NDgsImV4cCI6MjEwOTkyNDg0OH0.H-0703bfrbEQAVJ0u85BI_LAiuvZHtwly9LUHBrOK6s';
 const CURRENCY = '₱';
-const COMPANY_NAME = 'AAA Company'; // shown at the top of the Statement of Cash Flow
+const COMPANY_NAME = 'AAA Company'; // default company name on the Statement of Cash Flow (can be changed on that page)
 
-// The system only connects once real details replace the YOUR_ placeholders
+
 const isConfigured =
   !SUPABASE_URL.startsWith('YOUR_') && !SUPABASE_ANON_KEY.startsWith('YOUR_');
 const db = isConfigured
@@ -97,6 +98,15 @@ function requireDb() {
     return false;
   }
   return true;
+}
+
+// Company name shown on the Statement of Cash Flow (saved in this browser)
+function companyName() {
+  try {
+    return localStorage.getItem('companyName') ?? COMPANY_NAME;
+  } catch {
+    return COMPANY_NAME;
+  }
 }
 
 // "101 — Cash" style name for an account id
@@ -923,7 +933,10 @@ function renderCashFlows() {
   out.innerHTML = `
     <div class="statement">
       <div class="cf-title">
-        ${COMPANY_NAME ? `<div class="cf-company">${esc(COMPANY_NAME)}</div>` : ''}
+        <div class="cf-company" data-company>
+          <span>${esc(companyName()) || '<em class="muted">No company name</em>'}</span>
+          <button type="button" class="link-btn cf-edit" data-edit-company>Edit name</button>
+        </div>
         <div>Statement of Cash Flow</div>
         <div>For the Month Ended, ${formatDate(periodEnd)}</div>
       </div>
@@ -952,6 +965,36 @@ function renderCashFlows() {
       </table>
     </div>`;
 }
+
+// Edit name: turns the company name into a text box with Save and Cancel
+document.addEventListener('click', (e) => {
+  const box = e.target.closest('[data-company]');
+  if (!box) return;
+
+  if (e.target.closest('[data-edit-company]')) {
+    box.innerHTML = `
+      <input type="text" class="cf-name-input" value="${esc(companyName())}" placeholder="Company name">
+      <button type="button" class="link-btn" data-save-company>Save</button>
+      <button type="button" class="link-btn" data-cancel-company>Cancel</button>`;
+    $('input', box).focus();
+  } else if (e.target.closest('[data-save-company]')) {
+    try {
+      localStorage.setItem('companyName', $('input', box).value.trim());
+    } catch {
+      notify('This browser could not save the name.', 'error');
+    }
+    renderCashFlows();
+  } else if (e.target.closest('[data-cancel-company]')) {
+    renderCashFlows();
+  }
+});
+
+// Enter saves the company name, Escape cancels
+document.addEventListener('keydown', (e) => {
+  if (!e.target.matches('.cf-name-input')) return;
+  if (e.key === 'Enter') $('[data-save-company]').click();
+  if (e.key === 'Escape') renderCashFlows();
+});
 
 /* =====================================================
    9. HOME DASHBOARD
